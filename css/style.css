@@ -2045,6 +2045,7 @@ body:has(.tutorial-overlay.active) .feedback-sheet:not(:empty) { z-index: 75; }
    引いた結果は演出の前に保存済み＝飛ばしても閉じても失われない */
 .gacha-stage {
   position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0; /* inset が使えない古い iPhone（iOS 14.5 未満）でも画面を覆う */
   inset: 0;
   z-index: 90;
   display: flex;
@@ -2132,6 +2133,7 @@ body:has(.tutorial-overlay.active) .feedback-sheet:not(:empty) { z-index: 75; }
 
 .gs-flash {
   position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   background: #fff;
   opacity: 0;
@@ -2235,10 +2237,26 @@ body:has(.tutorial-overlay.active) .feedback-sheet:not(:empty) { z-index: 75; }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.3); }
 }
 
+/* v1.27.1: 動きを減らす設定でも演出は出す。落ちる・揺れる・回る・飛び散るは使わず、
+   透明度と明るさだけで「カプセルが出る→3回光る→ふわっと開く」にする */
 @media (prefers-reduced-motion: reduce) {
   .gacha-stage, .gacha-stage * { animation: none !important; }
-  .gacha-stage.is-open .gs-capsule, .gs-spark, .gs-rays { display: none; }
+  .gs-spark { display: none; }
+  .gacha-stage .gs-capsule { animation: gsFade 0.4s ease-out both !important; }
+  .gacha-stage.is-shaking .gs-capsule { animation: gsGlowPulse 0.36s ease-in-out 3 !important; }
+  .gacha-stage.is-open .gs-capsule { display: none; }
+  .gacha-stage.is-open .gs-rays { animation: gsFade 0.5s ease-out both !important; }
+  .gacha-stage.is-open .gs-flash { animation: gsFlashSoft 0.5s ease-out !important; }
+  .gacha-stage.is-open .gs-headline,
+  .gacha-stage.is-open .gs-card { animation: gsFade 0.45s ease-out both !important; }
+  .gacha-stage.is-open .gs-tile { animation: gsFade 0.3s ease-out both !important; animation-delay: calc(var(--i) * 0.05s) !important; }
+  .gacha-stage.is-open .gs-actions { animation: gsFade 0.3s ease-out 0.3s both !important; }
 }
+@keyframes gsGlowPulse {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.35) drop-shadow(0 0 22px var(--gs-glow)); }
+}
+@keyframes gsFlashSoft { 0% { opacity: 0; } 30% { opacity: 0.35; } 100% { opacity: 0; } }
 .gs-actions .cta-button,
 .gs-actions .secondary-button { text-align: center; justify-content: center; font-size: 15px; }
 /* v1.27.0 レビューの直し: 現れるまでボタンは押せない／低い画面では結果の中を送れる／舞台の上の「閉じる」は白 */

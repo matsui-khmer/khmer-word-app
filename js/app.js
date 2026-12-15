@@ -52,6 +52,8 @@ function showScreen(screenName) {
     screenName = "home";
     history.replaceState(null, "", "#home");
   }
+  // 新しい版が入っていてホームへ移るなら、ホームを描く前に読み直す（画面の一言を出してから消さない）
+  if (appUpdateReloadIfSafe(screenName)) return;
   _shownScreenName = screenName;
 
   document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
@@ -230,8 +232,65 @@ function initApp() {
   });
 
   if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
-    navigator.serviceWorker.register("service-worker.js").catch(() => {});
+    initAppUpdate();
+    navigator.serviceWorker.register("service-worker.js").then((reg) => {
+      // 開いたままのアプリに戻ってきたときも、新しい版がないか見に行く
+      // （iPhone のホーム画面に置いたアプリは、完全に閉じないかぎり開き直されない）
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   }
+  // 版を切り替えて読み直した直後なら、ひとこと知らせる
+  try {
+    if (sessionStorage.getItem("kw_updated_to")) {
+      sessionStorage.removeItem("kw_updated_to");
+      showToast("アプリを新しい版（v" + APP_VERSION + "）にしました");
+    }
+  } catch (e) {}
+}
+
+// ---------- 新しい版への切り替え（v1.27.1） ----------
+// 新しい版は裏で入るが、画面が使うのは読み直したあと。開きっぱなしの端末は古いまま動き続け、
+// 「iPhone ではガチャの演出が出ない」の一因になりえた。新しい版が入ったら、ホーム画面で読み直す。
+// ★ 読み直すのは**ホーム画面にいるとき（またはホームへ移るとき）だけ**。ほかの画面には、メモリにしかない状態がある
+//   （文法クイズのXP・ゴールド、ご意見の書きかけ、引き継ぎコード、図鑑の絞り込みなど。2026-12-15 レビュー）。
+//   学習中かどうかは # ではなく App.session で見る（「戻る」→中断しない、のとき # は一瞬ホームになるため）。
+let _appUpdatePending = false;
+
+// 今の画面（またはこれから出す画面 screenName）で、読み直してよいか
+function appUpdateIsSafeNow(screenName) {
+  const screen = screenName || _shownScreenName || currentScreenNameFromHash();
+  if (screen !== "home") return false;
+  if (App.session) return false;
+  if (typeof _gachaStage !== "undefined" && _gachaStage) return false;
+  if (document.querySelector(".modal-overlay.active, .tutorial-overlay.active")) return false;
+  const focused = document.activeElement;
+  if (focused && focused.matches && focused.matches("input, textarea, select, [contenteditable]")) return false;
+  return true;
+}
+
+// 読み直したら true（呼んだ側はその先の描画をしない）
+function appUpdateReloadIfSafe(screenName) {
+  if (!_appUpdatePending || !appUpdateIsSafeNow(screenName)) return false;
+  _appUpdatePending = false;
+  try { sessionStorage.setItem("kw_updated_to", "1"); } catch (e) {}
+  location.reload();
+  return true;
+}
+
+function initAppUpdate() {
+  // 初めて入れたとき（もともと古い版が無い）は読み直さない。そのあとの更新からは読み直す
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController) { hadController = true; return; }
+    _appUpdatePending = true;
+    appUpdateReloadIfSafe();
+  });
+  // アプリに戻ってきたとき（ホームにいれば）。ホームへ移るときは showScreen が見る
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") appUpdateReloadIfSafe();
+  });
 }
 
 document.addEventListener("DOMContentLoaded", initApp);

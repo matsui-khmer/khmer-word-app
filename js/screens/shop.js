@@ -68,6 +68,11 @@ function _gachaReducedMotion() {
   return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+// 音でつまずいても演出は止めない（v1.27.1。iPhone で演出が出ないと言われたときの備え）
+function _gachaSound(fn, arg) {
+  try { if (typeof fn === "function") fn(arg); } catch (e) {}
+}
+
 function showGachaStage(items, beforeCounts, kind) {
   const best = gachaBestRarity(items);
   const wasOpen = !!_gachaStage;
@@ -154,7 +159,7 @@ function showGachaStage(items, beforeCounts, kind) {
     _gachaTimers = [];
     stage.classList.remove("is-shaking");
     stage.classList.add("is-open");
-    soundPlayGachaOpen(best);
+    _gachaSound(soundPlayGachaOpen, best);
     stage.querySelector(".gs-sr").textContent =
       GACHA_HEADLINE[best] + " " + items.map((it) => it.name + "（" + ITEM_RARITY_LABEL[it.rarity] + "）").join("、");
     // ボタンは現れてから押せるようにする（飛ばすつもりの連打が、見えない「もう1回」に当たらないように）
@@ -164,19 +169,17 @@ function showGachaStage(items, beforeCounts, kind) {
       const closeBtn = stage.querySelector("#gs-close-btn");
       if (closeBtn) closeBtn.focus({ preventScroll: true });
     };
-    if (_gachaReducedMotion()) ready();
-    else _gachaTimers.push(setTimeout(ready, 800));
+    _gachaTimers.push(setTimeout(ready, _gachaReducedMotion() ? 500 : 800));
   };
   // 途中のどこを押しても、すぐ開く
   stage.addEventListener("click", () => { if (!stage.classList.contains("is-open")) open(); });
 
-  if (_gachaReducedMotion()) {
-    open();
-    return;
-  }
+  // ★ v1.27.1: 動きを減らす設定（iPhone の「視差効果を減らす」など）でも、演出は飛ばさない。
+  //   同じ順に進め、揺れ・回転・飛び散りの代わりに「光る・ふわっと出る」にする（CSS の prefers-reduced-motion 側）。
+  //   v1.27.0 はこの設定のとき結果だけをすぐ出していたので、「iPhone では演出が出ない」に見えた。
   _gachaTimers.push(setTimeout(() => {
     stage.classList.add("is-shaking");
-    [0, 360, 720].forEach((t) => _gachaTimers.push(setTimeout(soundPlayGachaShake, t)));
+    [0, 360, 720].forEach((t) => _gachaTimers.push(setTimeout(() => _gachaSound(soundPlayGachaShake), t)));
   }, 550));
   _gachaTimers.push(setTimeout(open, 550 + 1080 + 120));
 }
