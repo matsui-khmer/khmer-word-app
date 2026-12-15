@@ -13,26 +13,193 @@ function initShopScreen() {
     });
   });
 
-  document.getElementById("gacha-pull-single-btn").addEventListener("click", () => {
-    const beforeCounts = Object.assign({}, App.user.itemCounts);
-    const item = gamGachaPullSingle(App.user);
-    if (!item) return;
-    saveUserState(App.user);
-    soundPlayBadge();
-    renderShopScreen();
-    renderGachaResult([item], beforeCounts);
-  });
+  document.getElementById("gacha-pull-single-btn").addEventListener("click", () => pullGacha("single"));
+  document.getElementById("gacha-pull-ten-btn").addEventListener("click", () => pullGacha("ten"));
 
-  document.getElementById("gacha-pull-ten-btn").addEventListener("click", () => {
-    const beforeCounts = Object.assign({}, App.user.itemCounts);
-    const items = gamGachaPullTen(App.user);
-    if (!items) return;
-    saveUserState(App.user);
-    soundPlayBadge();
-    renderShopScreen();
-    renderGachaResult(items, beforeCounts);
+  // 演出の途中で「戻る」を押したら、演出だけを閉じる（showGachaStage が履歴を1つ足している）
+  window.addEventListener("popstate", () => {
+    if (_gachaStage) closeGachaStage(true);
+  });
+  // 戻るで画面ごと移ったとき（履歴が足せなかった場合）も、舞台を残さない
+  window.addEventListener("hashchange", () => {
+    if (_gachaStage) closeGachaStage(true);
   });
 }
+
+// 引く→保存→下の結果欄を描く→演出。保存を先にするので、演出を飛ばしても閉じても引いた物は消えない
+function pullGacha(kind) {
+  const beforeCounts = Object.assign({}, App.user.itemCounts);
+  const items = kind === "ten" ? gamGachaPullTen(App.user) : [gamGachaPullSingle(App.user)].filter(Boolean);
+  if (!items || !items.length) return;
+  saveUserState(App.user);
+  renderShopScreen();
+  renderGachaResult(items, beforeCounts);
+  showGachaStage(items, beforeCounts, kind);
+}
+
+// ---------- ガチャの演出（v1.27.0） ----------
+// カプセルが落ちてきて3回ゆれ、開くと中身が出る。カプセルの色は「引いた中でいちばん良いもの」の色
+// （コモン=緑・レア=青・エピック=虹）。どこを押しても途中を飛ばせる。動きを減らす設定の端末では、すぐ結果を出す。
+const GACHA_RARITY_ORDER = { common: 0, rare: 1, epic: 2 };
+const GACHA_HEADLINE = { common: "ゲット！", rare: "レア！", epic: "エピック！！" };
+let _gachaStage = null;
+let _gachaTimers = [];
+let _gachaReturnFocus = null;   // 閉じたらフォーカスを戻す先（押したガチャのボタン）
+
+function _gachaEsc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}
+
+// 引く前に持っていなかった物の、最初の1個だけに NEW を付ける（10連で同じ物が3個出ても NEW は1つ）
+function gachaNewFlags(items, beforeCounts) {
+  const seen = {};
+  return items.map((it) => {
+    const first = !beforeCounts[it.id] && !seen[it.id];
+    seen[it.id] = true;
+    return first;
+  });
+}
+
+function gachaBestRarity(items) {
+  return items.reduce((best, it) => (GACHA_RARITY_ORDER[it.rarity] > GACHA_RARITY_ORDER[best] ? it.rarity : best), "common");
+}
+
+function _gachaReducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function showGachaStage(items, beforeCounts, kind) {
+  const best = gachaBestRarity(items);
+  const wasOpen = !!_gachaStage;
+  if (wasOpen) {
+    _gachaTimers.forEach(clearTimeout);
+    _gachaTimers = [];
+    _gachaStage.remove();
+  }
+  if (!wasOpen) _gachaReturnFocus = document.getElementById(kind === "ten" ? "gacha-pull-ten-btn" : "gacha-pull-single-btn");
+  const stage = document.createElement("div");
+  stage.className = "gacha-stage r-" + best;
+  stage.tabIndex = -1;
+  stage.setAttribute("role", "dialog");
+  stage.setAttribute("aria-modal", "true");
+  stage.setAttribute("aria-label", "ガチャの結果");
+  const newFlags = gachaNewFlags(items, beforeCounts);
+  const isNew = (it, i) => newFlags[i || 0];
+  const tile = (it, i) => `
+    <div class="gs-tile rarity-${it.rarity}" style="--i:${i}">
+      ${isNew(it, i) ? '<span class="gs-new">NEW</span>' : ""}
+      <div class="gs-icon">${it.icon}</div>
+      <div class="gs-name">${_gachaEsc(it.name)}</div>
+    </div>`;
+  const body =
+    items.length === 1
+      ? `<div class="gs-card">
+           ${isNew(items[0]) ? '<span class="gs-new">NEW</span>' : ""}
+           <div class="gs-icon">${items[0].icon}</div>
+           <div class="gs-name">${_gachaEsc(items[0].name)}</div>
+           <div class="gs-rarity">${ITEM_RARITY_LABEL[items[0].rarity]}</div>
+           <div class="gs-desc">${_gachaEsc(items[0].desc || "")}</div>
+         </div>`
+      : `<div class="gs-grid">${items.map(tile).join("")}</div>`;
+  const sparks = Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 2;
+    const r = 110 + (i % 3) * 40;
+    return `<span class="gs-spark" style="--dx:${Math.round(Math.cos(a) * r)}px;--dy:${Math.round(Math.sin(a) * r)}px"></span>`;
+  }).join("");
+  stage.innerHTML = `
+    <div class="gs-rays"></div>
+    ${sparks}
+    <div class="gs-capsule" aria-hidden="true"><div class="gs-half gs-top"></div><div class="gs-half gs-bottom"></div></div>
+    <div class="gs-hint">タップでスキップ</div>
+    <div class="gs-reveal">
+      <div class="gs-headline">${GACHA_HEADLINE[best]}</div>
+      ${body}
+      <div class="gs-gold" id="gs-gold"></div>
+      <div class="gs-actions">
+        <button class="secondary-button" id="gs-close-btn">閉じる</button>
+        <button class="cta-button" id="gs-again-btn"></button>
+      </div>
+    </div>
+    <div class="gs-flash"></div>
+    <div class="gs-sr" aria-live="polite"></div>`;
+  document.body.appendChild(stage);
+  _gachaStage = stage;
+  // 演出のあいだ、下の画面は押せない・Tab で出られないようにする（Enter の押しっぱなしで引き直さない）
+  Array.from(document.body.children).forEach((el) => {
+    if (el !== stage && !el.hasAttribute("data-gacha-inert") && !el.inert) {
+      el.inert = true;
+      el.setAttribute("data-gacha-inert", "");
+    }
+  });
+  stage.focus({ preventScroll: true });
+  // Android の「戻る」で演出だけを閉じるために、履歴を1つ足す（押した直後なので「操作あり」の履歴になる）
+  if (!wasOpen) {
+    try {
+      history.pushState({ gachaStage: true }, "", window.location.hash || "#shop");
+    } catch (e) {}
+  }
+
+  const cost = kind === "ten" ? GACHA_TEN_COST : GACHA_SINGLE_COST;
+  const gold = App.user.gold || 0;
+  stage.querySelector("#gs-gold").textContent = `のこり ${gold} 🪙`;
+  const again = stage.querySelector("#gs-again-btn");
+  again.textContent = kind === "ten" ? `もう一度10連（${GACHA_TEN_COST} 🪙）` : `もう1回（${GACHA_SINGLE_COST} 🪙）`;
+  if (gold < cost) again.remove();
+  else again.addEventListener("click", (e) => { e.stopPropagation(); pullGacha(kind); });
+  stage.querySelector("#gs-close-btn").addEventListener("click", (e) => { e.stopPropagation(); closeGachaStage(false); });
+
+  const open = () => {
+    if (!_gachaStage || _gachaStage !== stage || stage.classList.contains("is-open")) return;
+    _gachaTimers.forEach(clearTimeout);
+    _gachaTimers = [];
+    stage.classList.remove("is-shaking");
+    stage.classList.add("is-open");
+    soundPlayGachaOpen(best);
+    stage.querySelector(".gs-sr").textContent =
+      GACHA_HEADLINE[best] + " " + items.map((it) => it.name + "（" + ITEM_RARITY_LABEL[it.rarity] + "）").join("、");
+    // ボタンは現れてから押せるようにする（飛ばすつもりの連打が、見えない「もう1回」に当たらないように）
+    const ready = () => {
+      if (_gachaStage !== stage) return;
+      stage.classList.add("gs-ready");
+      const closeBtn = stage.querySelector("#gs-close-btn");
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+    };
+    if (_gachaReducedMotion()) ready();
+    else _gachaTimers.push(setTimeout(ready, 800));
+  };
+  // 途中のどこを押しても、すぐ開く
+  stage.addEventListener("click", () => { if (!stage.classList.contains("is-open")) open(); });
+
+  if (_gachaReducedMotion()) {
+    open();
+    return;
+  }
+  _gachaTimers.push(setTimeout(() => {
+    stage.classList.add("is-shaking");
+    [0, 360, 720].forEach((t) => _gachaTimers.push(setTimeout(soundPlayGachaShake, t)));
+  }, 550));
+  _gachaTimers.push(setTimeout(open, 550 + 1080 + 120));
+}
+
+function closeGachaStage(fromHistory) {
+  if (!_gachaStage) return;
+  _gachaTimers.forEach(clearTimeout);
+  _gachaTimers = [];
+  _gachaStage.remove();
+  _gachaStage = null;
+  document.querySelectorAll("[data-gacha-inert]").forEach((el) => {
+    el.inert = false;
+    el.removeAttribute("data-gacha-inert");
+  });
+  if (_gachaReturnFocus && document.body.contains(_gachaReturnFocus)) _gachaReturnFocus.focus({ preventScroll: true });
+  _gachaReturnFocus = null;
+  // 閉じるボタンで閉じたときは、足した履歴を戻しておく（次の「戻る」が空振りしないように）
+  if (!fromHistory && history.state && history.state.gachaStage) history.back();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && _gachaStage) closeGachaStage(false);
+});
 
 function renderShopTabs() {
   ["shop", "collection"].forEach((tab) => {
@@ -42,11 +209,12 @@ function renderShopTabs() {
 
 function renderGachaResult(items, beforeCounts) {
   const resultEl = document.getElementById("gacha-result");
+  const newFlags = gachaNewFlags(items, beforeCounts);
   resultEl.innerHTML = `
     <div class="gacha-result-grid">
       ${items
-        .map((item) => {
-          const isNew = !beforeCounts[item.id];
+        .map((item, i) => {
+          const isNew = newFlags[i];
           return `
             <div class="gacha-result-tile rarity-${item.rarity}">
               ${isNew ? '<div class="gacha-new-badge">NEW</div>' : ""}

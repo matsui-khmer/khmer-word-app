@@ -104,3 +104,38 @@ function soundPlaySessionComplete() {
     { freq: 1318.5, start: 0.36, duration: 0.4, gain: 0.17, type: "triangle" },
   ]);
 }
+
+// ---------- ガチャの演出（v1.27.0） ----------
+// カプセルが1回ゆれるたびの「コトッ」
+function soundPlayGachaShake() {
+  _soundPlayNotes([
+    { freq: 196, start: 0, duration: 0.07, gain: 0.12, type: "triangle" },
+    { freq: 147, start: 0.04, duration: 0.08, gain: 0.08, type: "triangle" },
+  ]);
+}
+
+// カプセルが開いたとき。良いものほど長く・高く鳴る
+function soundPlayGachaOpen(rarity) {
+  if (rarity === "epic") {
+    _soundPlayNotes([
+      { freq: 523.25, start: 0, duration: 0.12, gain: 0.14, type: "square" },
+      { freq: 659.25, start: 0.09, duration: 0.12, gain: 0.14, type: "square" },
+      { freq: 783.99, start: 0.18, duration: 0.12, gain: 0.14, type: "square" },
+      { freq: 1046.5, start: 0.27, duration: 0.5, gain: 0.16, type: "square" },
+      { freq: 1567.98, start: 0.36, duration: 0.12, gain: 0.07, type: "sine" },
+      { freq: 2093.0, start: 0.46, duration: 0.12, gain: 0.07, type: "sine" },
+      { freq: 2637.0, start: 0.56, duration: 0.3, gain: 0.07, type: "sine" },
+    ]);
+  } else if (rarity === "rare") {
+    _soundPlayNotes([
+      { freq: 659.25, start: 0, duration: 0.12, gain: 0.14, type: "triangle" },
+      { freq: 880, start: 0.09, duration: 0.12, gain: 0.14, type: "triangle" },
+      { freq: 1318.5, start: 0.18, duration: 0.35, gain: 0.15, type: "triangle" },
+    ]);
+  } else {
+    _soundPlayNotes([
+      { freq: 880, start: 0, duration: 0.1, gain: 0.13, type: "sine" },
+      { freq: 1108.7, start: 0.09, duration: 0.22, gain: 0.13, type: "sine" },
+    ]);
+  }
+}
