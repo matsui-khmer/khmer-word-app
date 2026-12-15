@@ -21,6 +21,37 @@ function homeCountDueWords(dateISO) {
   ).length;
 }
 
+// 今日の一語（v1.26.0〜）。出題範囲の単語から、日付で1つ決める（同じ日は同じ語）。押すと発音が鳴る
+function homePickWordOfTheDay(dateISO) {
+  const scope = App.user.settings.quizScope;
+  const pool = scope === "core70" ? App.words.filter((w) => w.isCore70) : App.words;
+  if (pool.length === 0) return null;
+  const dayNumber = Math.floor(Date.parse(dateISO + "T00:00:00Z") / 86400000);
+  return pool[((dayNumber % pool.length) + pool.length) % pool.length];
+}
+
+function renderHomeWordOfTheDay(dateISO) {
+  const tile = document.getElementById("home-word-tile");
+  const word = homePickWordOfTheDay(dateISO);
+  if (!word) {
+    tile.hidden = true;
+    return;
+  }
+  tile.hidden = false;
+  document.getElementById("home-word-khmer").textContent = word.khmer;
+  document.getElementById("home-word-meaning").textContent = word.meaning;
+  document.getElementById("home-word-reading").textContent = App.user.settings.showReading ? word.reading || "" : "";
+  // .khmer-tap-audio が付いていると、押したときに app.js が data-audio の発音を鳴らす
+  tile.classList.toggle("khmer-tap-audio", hasWordAudio(word.id));
+  if (hasWordAudio(word.id)) {
+    tile.dataset.audio = word.id;
+    tile.setAttribute("aria-label", `今日の一語「${word.meaning}」。押すと発音が聞けます`);
+  } else {
+    delete tile.dataset.audio;
+    tile.setAttribute("aria-label", `今日の一語「${word.meaning}」`);
+  }
+}
+
 function renderHomeScreen() {
   const user = App.user;
   const today = todayISO();
@@ -40,13 +71,23 @@ function renderHomeScreen() {
   document.getElementById("home-total-days").textContent = user.totalStudyDays || 0;
   document.getElementById("home-total-time").textContent = formatStudyMinutes(user.totalStudyMinutes);
 
+  document.getElementById("home-gold").textContent = (user.gold || 0).toLocaleString("ja-JP");
+  // 緑の帯の飾りは、クメール文字の最初の子音（ក）。手で打たずに単語データから取る
+  const firstWord = App.words.find((w) => w.id === "w001");
+  document.getElementById("home-hero-mark").textContent = firstWord ? Array.from(firstWord.khmer)[0] : "";
+
   const dp = user.dailyProgress && user.dailyProgress.date === today ? user.dailyProgress.count : 0;
   const goal = user.settings.dailyGoal;
   const goalReached = dp >= goal;
-  document.getElementById("home-goal-label").textContent = goalReached
-    ? `${dp} / ${goal}問（達成！）`
-    : `${dp} / ${goal}問（残り${goal - dp}問）`;
-  document.getElementById("home-goal-bar").style.width = Math.min(100, (dp / goal) * 100) + "%";
+  document.getElementById("home-goal-label").textContent = `${dp} / ${goal}問`;
+  document.getElementById("home-goal-rest").textContent = goalReached ? "。目標達成！" : `。あと${goal - dp}問！`;
+  document.getElementById("home-goal-count").textContent = dp;
+  // 目標の輪（円周 2π×31 ≒ 194.8）
+  const ringLength = 2 * Math.PI * 31;
+  const ratio = Math.min(1, goal > 0 ? dp / goal : 0);
+  document.getElementById("home-goal-ring").style.strokeDasharray = `${(ringLength * ratio).toFixed(1)} ${ringLength.toFixed(1)}`;
+
+  renderHomeWordOfTheDay(today);
 
   const nextLevelXp = gamXpForNextLevel(user.level);
   const startBtn = document.getElementById("home-start-btn");

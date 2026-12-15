@@ -67,3 +67,7 @@ function showToast(message, durationMs) {
   clearTimeout(_appToastTimer);
   _appToastTimer = setTimeout(() => el.classList.remove("active"), durationMs || 3500);
 }
+
+// 発音ボタンの絵（v1.26.0〜。それまでは 🔊 の絵文字で、端末ごとに見た目が違った）
+const AUDIO_ICON_SVG =
+  '<svg class="audio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';

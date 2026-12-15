@@ -70,9 +70,18 @@ function khmerPromptWithAudioHtml(word) {
   return `
     <div class="prompt-khmer-wrap">
       <span class="prompt-khmer khmer khmer-tap-audio" data-audio="${word.id}" aria-label="発音を聞く">${word.khmer}</span>
-      <button class="audio-btn" data-audio="${word.id}" aria-label="発音を聞く">🔊</button>
+      <button class="audio-btn" data-audio="${word.id}" aria-label="発音を聞く">${AUDIO_ICON_SVG}</button>
     </div>
   `;
+}
+
+// 2問以上続けて正解しているときだけ、右上にコンボの数を出す（v1.26.0〜）
+function renderQuizCombo() {
+  const s = App.session;
+  const el = document.getElementById("quiz-combo");
+  const combo = s ? s.comboCount || 0 : 0;
+  el.hidden = combo < 2;
+  document.getElementById("quiz-combo-count").textContent = combo;
 }
 
 function renderQuizScreen() {
@@ -83,10 +92,16 @@ function renderQuizScreen() {
   }
 
   document.getElementById("quiz-feedback-banner").innerHTML = "";
+  // 出た直後の 0.35 秒は答えを受け付けない（「次の問題へ」を続けて押した指で答えてしまわないように。css の .just-rendered）
+  const answerArea = document.getElementById("quiz-answer-area");
+  answerArea.classList.add("just-rendered");
+  clearTimeout(renderQuizScreen._unlockTimer);
+  renderQuizScreen._unlockTimer = setTimeout(() => answerArea.classList.remove("just-rendered"), 350);
   document.getElementById("quiz-progress-label").textContent =
     `${s.index + 1} / ${s.queue.length}`;
   document.getElementById("quiz-progress-bar").style.width =
     Math.round((s.index / s.queue.length) * 100) + "%";
+  renderQuizCombo();
 
   const word = currentQuizWord();
   const record = App.progress[word.id];
@@ -161,8 +176,13 @@ function renderSingleWordQuestion(word, type) {
           <button class="know-btn" id="flashcard-yes-btn">合っていた</button>
         </div>
       `;
-      document.getElementById("flashcard-yes-btn").addEventListener("click", () => handleAnswer(true));
-      document.getElementById("flashcard-no-btn").addEventListener("click", () => handleAnswer(false));
+      // 押したら両方とも止める（続けて押して答えが2回記録されないように）
+      const answerOnce = (ok) => {
+        answerEl.querySelectorAll(".flashcard-actions button").forEach((b) => (b.disabled = true));
+        handleAnswer(ok);
+      };
+      document.getElementById("flashcard-yes-btn").addEventListener("click", () => answerOnce(true));
+      document.getElementById("flashcard-no-btn").addEventListener("click", () => answerOnce(false));
     });
     return;
   }
@@ -188,7 +208,7 @@ function renderSingleWordQuestion(word, type) {
 
   if (item.type === "listening") {
     cardEl.innerHTML = `
-      <button class="audio-btn listening-play-btn" data-audio="${word.id}" aria-label="発音を聞く">🔊</button>
+      <button class="audio-btn listening-play-btn" data-audio="${word.id}" aria-label="発音を聞く">${AUDIO_ICON_SVG}</button>
       <div class="quiz-hint">音声を聞いて、正しい意味を選んでください</div>
     `;
     playWordAudio(word.id);
@@ -232,7 +252,7 @@ function renderSingleWordQuestion(word, type) {
           return `
             <div class="choice-audio-wrap">
               ${choiceBtnHtml}
-              <button class="audio-btn small" data-audio="${c.wordId}" aria-label="発音を聞く">🔊</button>
+              <button class="audio-btn small" data-audio="${c.wordId}" aria-label="発音を聞く">${AUDIO_ICON_SVG}</button>
             </div>
           `;
         })
@@ -285,7 +305,7 @@ function renderMatchingRound(item, cardEl, answerEl) {
           : "";
       const khmerTileHtml = `<button class="matching-tile" data-side="khmer" data-id="${khmerId}"><span class="khmer">${kw.khmer}</span>${readingHtml}</button>`;
       const khmerCellHtml = hasWordAudio(khmerId)
-        ? `<div class="matching-tile-wrap">${khmerTileHtml}<button class="audio-btn small" data-audio="${khmerId}" aria-label="発音を聞く">🔊</button></div>`
+        ? `<div class="matching-tile-wrap">${khmerTileHtml}<button class="audio-btn small" data-audio="${khmerId}" aria-label="発音を聞く">${AUDIO_ICON_SVG}</button></div>`
         : khmerTileHtml;
       const meaningCellHtml = `<button class="matching-tile" data-side="meaning" data-id="${meaningId}">${mw.meaning}</button>`;
       return khmerCellHtml + meaningCellHtml;
@@ -475,7 +495,12 @@ function showQuizNextButton() {
     "beforeend",
     `<button class="cta-button quiz-next-btn" id="quiz-next-btn">次の問題へ</button>`
   );
-  document.getElementById("quiz-next-btn").addEventListener("click", advanceToNextQuestion);
+  const nextBtn = document.getElementById("quiz-next-btn");
+  nextBtn.addEventListener("click", () => {
+    if (nextBtn.disabled) return; // 二度押しで1問飛ばさない
+    nextBtn.disabled = true;
+    advanceToNextQuestion();
+  });
 }
 
 function showFeedbackBanner(isCorrect, xpDelta) {

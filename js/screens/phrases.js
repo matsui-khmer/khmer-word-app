@@ -10,7 +10,7 @@ function renderPhrasesScreen() {
         (p) => `
         <div class="phrase-card">
           <div class="phrase-meaning">${p.meaning}</div>
-          <div class="phrase-khmer">${p.khmer}</div>
+          <div class="phrase-khmer khmer">${p.khmer}</div>
           <div class="phrase-reading">（${p.reading}）</div>
         </div>
       `

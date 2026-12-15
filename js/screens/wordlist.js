@@ -225,7 +225,7 @@ function renderWordlistScreen() {
             ? `<span class="row-reading">${readingWithIpaHtml(word)}</span>`
             : "";
           const audioBtnHtml = hasWordAudio(word.id)
-            ? `<button class="audio-btn small" data-audio="${word.id}" aria-label="発音を聞く">🔊</button>`
+            ? `<button class="audio-btn small" data-audio="${word.id}" aria-label="発音を聞く">${AUDIO_ICON_SVG}</button>`
             : "";
           return `
             <div class="wordlist-row rank-${rank}">

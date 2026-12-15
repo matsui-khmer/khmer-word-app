@@ -1,7 +1,7 @@
 // PWAオフラインキャッシュ用 Service Worker
 // データや画面を更新したら CACHE_NAME のバージョン番号を上げること
 
-const CACHE_NAME = "kw-app-v54";
+const CACHE_NAME = "kw-app-v55";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -43,7 +43,6 @@ const APP_SHELL = [
   "./fonts/zen-maru-gothic-500.woff2",
   "./fonts/zen-maru-gothic-700.woff2",
   "./fonts/zen-maru-gothic-900.woff2",
-  "./fonts/dotgothic16.woff2",
   "./images/line-add-friend.png",
 ];
 

@@ -7,7 +7,7 @@ let _tutorialSavedSessionSize = null;
 const TUTORIAL_STEPS = [
   {
     screen: "home",
-    selectors: [".hero"],
+    selectors: [".level-hero"],
     text: "クメール語単語帳へようこそ！毎日少しずつ単語を覚えていきましょう。",
     advance: "manual",
   },

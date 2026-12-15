@@ -42,7 +42,7 @@ function renderProfileList() {
 
     const selectBtn = document.createElement("button");
     selectBtn.className = "profile-select-btn";
-    selectBtn.textContent = (p.id === state.currentId ? "▶ " : "") + p.name;
+    selectBtn.textContent = (p.id === state.currentId ? "✓ " : "") + p.name;
     selectBtn.addEventListener("click", () => {
       if (p.id !== state.currentId) {
         switchProfile(p.id);
