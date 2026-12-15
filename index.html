@@ -116,6 +116,8 @@
       <div class="xp-bar-track"><div class="xp-bar-fill" id="home-goal-bar" style="width:0%"></div></div>
     </div>
 
+    <div class="card home-done-note" id="home-done-note" role="status" hidden></div>
+
     <button class="cta-button dq-window" id="home-start-btn">今日の学習をはじめる</button>
 
     <div id="home-badge-notice"></div>
@@ -173,12 +175,8 @@
     <div style="height:10px;"></div>
     <button class="secondary-button" id="result-home-btn">ホームへ戻る</button>
 
-    <div class="card line-cta">
-      <div class="line-cta-text">クメール語レッスンにご興味のある方は<br>お気軽にご相談ください</div>
-      <a class="line-cta-link" data-line-cta target="_blank" rel="noopener">
-        <img src="images/line-add-friend.png" alt="友だち追加" width="116" height="36" border="0">
-      </a>
-    </div>
+    <!-- v1.25.0〜: 毎回同じ文の LINE ボタンをやめ、節目（7日続いた など）に1回ずつ出す（js/guide.js） -->
+    <div id="result-milestone"></div>
 
     <div id="result-word-log"></div>
   </section>
@@ -445,6 +443,22 @@
       <div id="feedback-status" class="feedback-status"></div>
     </div>
 
+    <!-- v1.25.0〜: 記録の引き継ぎ（js/backup.js） -->
+    <div class="card dq-window" id="settings-backup-card">
+      <div style="font-weight:700; margin-bottom:6px;">記録の引き継ぎ</div>
+      <div class="backup-note">学習の記録は、この端末の中にだけ保存されています。機種を変えるときやアプリを入れ直す前に「引き継ぎコードを作る」を押し、コードをLINEの自分あてのメモなどに保存してください。新しい端末で「コードを読み込む」に貼ると、いまの学習者の記録が戻ります。</div>
+      <button type="button" class="secondary-button" id="backup-export-btn">引き継ぎコードを作る</button>
+      <textarea id="backup-code" class="backup-textarea" rows="3" readonly hidden aria-label="引き継ぎコード"></textarea>
+      <button type="button" class="secondary-button" id="backup-copy-btn" hidden>コピーする</button>
+      <button type="button" class="secondary-button" id="backup-import-toggle">コードを読み込む</button>
+      <div id="backup-import-area" hidden>
+        <textarea id="backup-import-input" class="backup-textarea" rows="3" placeholder="引き継ぎコード（KW1 で始まる文字）を貼りつけてください" aria-label="読み込む引き継ぎコード"></textarea>
+        <button type="button" class="secondary-button" id="backup-import-btn">読み込む</button>
+      </div>
+      <button type="button" class="secondary-button" id="backup-undo-btn" hidden>元に戻す</button>
+      <div id="backup-status" class="backup-status" role="status" aria-live="polite"></div>
+    </div>
+
     <button class="secondary-button" id="setting-reset-btn">学習データをリセットする</button>
 
     <!-- 2026-10-29に追加。それまでアプリの中からプライバシーポリシーへ行く道が1本も無かった。 -->
@@ -463,6 +477,39 @@
     <div id="profile-list" class="profile-list"><!-- profile-switcher.js が動的に描画 --></div>
     <button class="secondary-button" id="profile-add-btn">＋ 新しい学習者を追加</button>
     <button class="secondary-button" id="profile-close-btn">閉じる</button>
+  </div>
+</div>
+
+<!-- v1.25.0〜: 最初の2つの質問（js/guide.js）。まだ1語も学習していない学習者にだけ出す -->
+<div id="setup-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+  <div class="modal-panel dq-window setup-panel">
+    <h3 id="setup-title">はじめに2つだけ教えてください</h3>
+    <div class="setup-question">どこから覚えますか？</div>
+    <label class="setup-option">
+      <input type="radio" name="setup-scope" value="core70" checked>
+      <span><b>超重要70語から</b><small>はじめての方向け。まず70語だけが出題されます</small></span>
+    </label>
+    <label class="setup-option">
+      <input type="radio" name="setup-scope" value="all">
+      <span><b>258語すべてから</b><small>少し知っている方向け。全部の単語が出題されます</small></span>
+    </label>
+    <div class="setup-question">1日にどれくらい解きますか？</div>
+    <label class="setup-option">
+      <input type="radio" name="setup-pace" value="light">
+      <span><b>少しずつ（1日10問）</b><small>1回10問、1日の目標も10問になります</small></span>
+    </label>
+    <label class="setup-option">
+      <input type="radio" name="setup-pace" value="normal" checked>
+      <span><b>ふつう（1日20問）</b><small>1回20問、1日の目標も20問になります</small></span>
+    </label>
+    <label class="setup-option">
+      <input type="radio" name="setup-pace" value="hard">
+      <span><b>しっかり（1日30問）</b><small>1回30問、1日の目標も30問になります</small></span>
+    </label>
+    <div class="setup-later">どちらも、あとで「設定」からいつでも変えられます。</div>
+    <button type="button" class="cta-button" id="setup-start-btn">これではじめる</button>
+    <button type="button" class="secondary-button" id="setup-skip-btn">決めずにはじめる（258語・1日20問）</button>
+    <button type="button" class="setup-restore-link" id="setup-restore-btn">前の端末の引き継ぎコードをお持ちの方</button>
   </div>
 </div>
 
@@ -511,6 +558,8 @@
 <script src="js/screens/achievements.js"></script>
 <script src="js/screens/shop.js"></script>
 <script src="js/feedback.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/backup.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

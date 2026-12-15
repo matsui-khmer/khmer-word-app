@@ -49,3 +49,21 @@ function readingWithIpaHtml(word) {
   const ipaHtml = word.ipa ? ` <span class="ipa-tag">[${word.ipa}]</span>` : "";
   return `${word.reading}${ipaHtml}`;
 }
+
+// 画面の下に短いお知らせを出す（v1.25.0〜。発音を読み込めなかったときなど）
+let _appToastTimer = null;
+function showToast(message, durationMs) {
+  let el = document.getElementById("app-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "app-toast";
+    el.className = "app-toast";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+  el.classList.add("active");
+  clearTimeout(_appToastTimer);
+  _appToastTimer = setTimeout(() => el.classList.remove("active"), durationMs || 3500);
+}

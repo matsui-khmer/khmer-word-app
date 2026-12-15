@@ -35,85 +35,15 @@ const TUTORIAL_STEPS = [
       }
     },
   },
+  // v1.25.0〜: チュートリアルはここ（10問と結果）までにした。
+  // それまではこのあとショップ→ガチャ→コレクション→図鑑→実績→設定と13画面続いていた。
+  // ほかの画面は、初めて開いたときに一言だけ出す（js/guide.js の SCREEN_HINTS）
   {
     screen: "result",
     selectors: [".result-hero", "#result-word-log"],
-    text: "おつかれさまでした！獲得したXP・ゴールドと、今回出てきた単語の一覧（○正解・×不正解）が確認できます。",
+    text: "おつかれさまでした！獲得したXP・ゴールドと、今回出てきた単語の一覧（○正解・×不正解）が確認できます。ほかの画面は、はじめて開いたときに使い方を一言お知らせします。",
     advance: "manual",
-    onEnter: () => {
-      // 10問終えてもガチャを試せるだけのゴールドがなければ、体験用に補填する
-      if ((App.user.gold || 0) < GACHA_SINGLE_COST) {
-        App.user.gold = GACHA_SINGLE_COST;
-        saveUserState(App.user);
-      }
-    },
-  },
-  {
-    screen: "result",
-    selectors: ['.bottom-nav a[data-screen="shop"]'],
-    text: "正解するとゴールドが貯まります。「ショップ」を押してみましょう。",
-    advance: "click",
-  },
-  {
-    screen: "shop",
-    selectors: ["#gacha-pull-single-btn"],
-    text: "ここを押して、実際にガチャを引いてみましょう！",
-    advance: "click",
-  },
-  {
-    screen: "shop",
-    selectors: ['#shop-tabs .filter-chip[data-tab="collection"]'],
-    text: "引いたアイテムは「コレクション」で確認できます。押してみましょう。",
-    advance: "click",
-  },
-  {
-    screen: "shop",
-    selectors: ["#shop-tab-collection"],
-    text: "手に入れたアイテムの名前・入手回数・詳細が確認できます。未入手のものは？？？と表示されます。",
-    advance: "manual",
-  },
-  {
-    screen: "shop",
-    selectors: ['.bottom-nav a[data-screen="wordlist"]'],
-    text: "続けて「図鑑」を見てみましょう。押してみましょう。",
-    advance: "click",
-  },
-  {
-    screen: "wordlist",
-    selectors: ["#wordlist-filters"],
-    text: "ここが単語図鑑です。「すべて」「超重要70選」のほか、理解度別に「❔未出題」「⚠️苦手」「🌱学習中」「🛡️定着」「⭐マスター」で絞り込めます。単語もこの理解度で色分けされています。",
-    advance: "manual",
-  },
-  {
-    screen: "wordlist",
-    selectors: ['.bottom-nav a[data-screen="achievements"]'],
-    text: "次は「実績」を見てみましょう。押してみましょう。",
-    advance: "click",
-  },
-  {
-    screen: "achievements",
-    selectors: ["#achievements-tabs", "#achievements-tab-level"],
-    text: "レベルや獲得したバッジ、称号をタブで切り替えて確認できます。",
-    advance: "manual",
-  },
-  {
-    screen: "achievements",
-    selectors: ['.bottom-nav a[data-screen="settings"]'],
-    text: "最後に「設定」を見てみましょう。押してみましょう。",
-    advance: "click",
-  },
-  {
-    screen: "settings",
-    selectors: ["#settings-toggles-card"],
-    text: "読み仮名の表示・日本語→クメール語の出題・効果音のON/OFFを切り替えられます。",
-    advance: "manual",
-  },
-  {
-    screen: "settings",
-    selectors: ["#settings-scope-card", "#settings-session-size-card", "#settings-daily-goal-card", "#setting-reset-btn"],
-    text: "出題範囲・1回の出題数・1日の目標問題数を設定できます。困ったときは「学習データをリセットする」からやり直すこともできます。",
-    advance: "manual",
-    finalText: "とじる",
+    finalText: "はじめる",
   },
 ];
 
@@ -134,7 +64,15 @@ function initTutorial() {
 // ユーザーが一度もチュートリアルを見ていなければ表示する（学習者ごとに判定）
 function maybeShowTutorial() {
   if (App.user.hasSeenTutorial) return;
-  enterTutorialStep(0);
+  const start = () => {
+    // 短いチュートリアルで始めた学習者には、各画面を初めて開いたときに一言出す（js/guide.js）
+    App.user.screenHintsEnabled = true;
+    saveUserState(App.user);
+    enterTutorialStep(0);
+  };
+  // まだ1語も学習していなければ、先に2つだけ聞く（どこから覚えるか・1日の量）
+  if (shouldShowFirstSetup()) showFirstSetup(start);
+  else start();
 }
 
 // 画面遷移後にも呼ばれる。現在のステップが今の画面向けでなければ、そのステップの画面になるまで待つ
@@ -153,6 +91,13 @@ function enterTutorialStep(index) {
   }
   if (step.advance === "answer") tutorialAnswerCount = 0;
   if (step.onEnter) step.onEnter();
+  // 最後の段（結果画面）に入ったら、その時点で見終えたことにする。
+  // 結果画面の「ホームへ戻る」やスマホの「戻る」が「はじめる」より先に押されると、
+  // 見ていない扱いのまま残り、次に開いたときに「ようこそ」からやり直しになっていた（v1.25.0 のレビューで指摘）
+  if (tutorialStepIndex === TUTORIAL_STEPS.length - 1) {
+    App.user.hasSeenTutorial = true;
+    saveUserState(App.user);
+  }
   renderTutorialStep();
 }
 
@@ -174,6 +119,11 @@ function renderTutorialStep() {
     const nextStep = TUTORIAL_STEPS[tutorialStepIndex + 1];
     if (nextStep && nextStep.screen === currentScreenNameFromHash()) {
       enterTutorialStep(tutorialStepIndex + 1);
+      return;
+    }
+    // 最後の段で別の画面へ移ったら、そこで終える（残すと画面ごとの一言が出ないまま）
+    if (tutorialStepIndex === TUTORIAL_STEPS.length - 1) {
+      closeTutorial();
       return;
     }
     overlay.classList.remove("active");
@@ -281,6 +231,11 @@ function positionTutorialSpotlight() {
 
 function closeTutorial() {
   tutorialStepIndex = -1;
+  // 2段目（10問だけにする段）でスキップされたら、本人が選んだ1回の問題数に戻す
+  if (_tutorialSavedSessionSize != null) {
+    App.user.settings.sessionSize = _tutorialSavedSessionSize;
+    _tutorialSavedSessionSize = null;
+  }
   if (tutorialResizeObserver) tutorialResizeObserver.disconnect();
   tutorialResizeObserver = null;
   if (tutorialClickTarget && tutorialClickHandler) {

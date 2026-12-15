@@ -504,6 +504,8 @@ function finishQuizSession() {
     lastSessionPerfect: isPerfect,
   });
   newBadges.forEach((b) => App.user.badges.push(b.id));
+  // 節目の LINE の声かけ（v1.25.0〜、js/guide.js）。出したものは user に記録され、二度は出ない
+  const lineMilestone = pickLineMilestone(App.user, App.progress, App.words);
   saveUserState(App.user);
 
   const leveledUp = App.user.level > s.startLevel;
@@ -521,6 +523,7 @@ function finishQuizSession() {
     newLevel: App.user.level,
     newRankTitle,
     wordLog: s.wordLog,
+    lineMilestone,
   };
   App.session = null;
   navigateTo("result");

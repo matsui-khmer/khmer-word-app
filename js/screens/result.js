@@ -61,6 +61,7 @@ function renderResultScreen() {
     badgesEl.innerHTML = "";
   }
 
+  renderLineMilestone(document.getElementById("result-milestone"), r.lineMilestone);
   renderResultWordLog(r.wordLog);
 }
 

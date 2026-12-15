@@ -1,7 +1,7 @@
 // PWAオフラインキャッシュ用 Service Worker
 // データや画面を更新したら CACHE_NAME のバージョン番号を上げること
 
-const CACHE_NAME = "kw-app-v53";
+const CACHE_NAME = "kw-app-v54";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -26,6 +26,8 @@ const APP_SHELL = [
   "./js/screens/achievements.js",
   "./js/screens/shop.js",
   "./js/feedback.js",
+  "./js/guide.js",
+  "./js/backup.js",
   "./data/words.js",
   "./data/grammar.js",
   "./data/phrases.js",
@@ -47,7 +49,11 @@ const APP_SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+    // cache: "reload" … ブラウザの通常のキャッシュを通さずに取り直す。
+    // 通すと、公開直後に古い index.html と新しい js が混ざって保存され、次の版まで起動しないおそれがある（v1.25.0〜）
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: "reload" })))
+    )
   );
   self.skipWaiting();
 });

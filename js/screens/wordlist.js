@@ -199,7 +199,16 @@ function renderWordlistScreen() {
   );
 
   if (categories.length === 0) {
-    container.innerHTML = `<div class="card" style="text-align:center; color:var(--ink-soft);">該当する単語がありません</div>`;
+    // v1.25.0〜: 0件のときは、絞り込みを外すボタンを添える
+    container.innerHTML = `
+      <div class="card wordlist-empty">
+        <div>この絞り込みに当てはまる単語は、いまはありません。</div>
+        <button type="button" class="secondary-button" id="wordlist-clear-filter-btn">絞り込みを外して、すべて表示する</button>
+      </div>`;
+    document.getElementById("wordlist-clear-filter-btn").addEventListener("click", () => {
+      const allChip = document.querySelector('#wordlist-filters .filter-chip[data-filter="all"]');
+      if (allChip) allChip.click();
+    });
     document.getElementById("wordlist-index-grid-main").innerHTML = "";
     document.getElementById("wordlist-index-grid-tail").innerHTML = "";
     return;

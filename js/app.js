@@ -42,8 +42,17 @@ function navigateTo(screenName) {
   window.location.hash = "#" + screenName;
 }
 
+let _shownScreenName = null;
+
 function showScreen(screenName) {
   if (!document.getElementById("screen-" + screenName)) screenName = "home";
+  // 学習中でないのに学習の画面へ来たら（結果画面からの「戻る」など）、ホームへ。
+  // 学習の画面は startQuizSession() でしか描かれないので、終わった問題が押せない見た目で残っていた
+  if (screenName === "quiz" && !App.session) {
+    screenName = "home";
+    history.replaceState(null, "", "#home");
+  }
+  _shownScreenName = screenName;
 
   document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
   document.getElementById("screen-" + screenName).classList.add("active");
@@ -56,6 +65,30 @@ function showScreen(screenName) {
   if (renderer) renderer();
 
   tutorialOnScreenShown();
+  maybeShowScreenHint(screenName);
+}
+
+// スマホの「戻る」などでアドレスの # が変わったとき（v1.25.0〜）。
+// 画面のリンクで学習を抜けるときは initQuizLeaveGuard が確認を出すが、「戻る」では確認なしで抜けていた
+function onHashChange() {
+  const next = currentScreenNameFromHash();
+  if (_shownScreenName === "quiz" && next !== "quiz" && App.session) {
+    if (!confirm("学習を中断しますがよろしいですか？")) {
+      // 学習の画面に戻す。履歴を足すと、Android の Chrome は「操作なしで足された履歴」として
+      // 次の「戻る」で飛ばすことがあるので、進むで戻す。進めなかったときだけ # を書き換える
+      history.forward();
+      setTimeout(() => {
+        if (App.session && currentScreenNameFromHash() !== "quiz") window.location.hash = "#quiz";
+      }, 400);
+      return;
+    }
+    if (App.session.index > 0) {
+      recordSessionTime(App.session);
+      saveUserState(App.user);
+    }
+    App.session = null;
+  }
+  showScreen(next);
 }
 
 function currentScreenNameFromHash() {
@@ -104,14 +137,21 @@ function initSettingsScreen() {
       saveUserState(App.user);
     });
   });
-  document.getElementById("setting-reset-btn").addEventListener("click", () => {
-    if (!confirm("学習データをすべてリセットします。よろしいですか？")) return;
+  document.getElementById("setting-reset-btn").addEventListener("click", async () => {
+    if (!confirm(
+      "この学習者の記録をすべてリセットします。\n\n" +
+      "リセットする前の記録は、この端末に1回分だけ残り、設定の「記録の引き継ぎ」にある「元に戻す」で戻せます。よろしいですか？"
+    )) return;
+    // v1.25.0〜: リセットの前に、元に戻す用の記録を残す（それまでは元に戻せなかった）
+    const undoSaved = await backupSaveUndo("リセット");
+    if (!undoSaved && !confirm("この端末の空きが足りず、元に戻す用の記録を残せませんでした。それでもリセットしますか？")) return;
     resetAllData();
     App.progress = loadProgress();
     App.user = loadUserState();
     navigateTo("home");
   });
 
+  initBackupCard();
   initFeedbackForm();
 }
 
@@ -132,6 +172,7 @@ function renderSettingsScreen() {
   });
 
   document.getElementById("setting-version-info").textContent = `バージョン ${APP_VERSION}（${APP_VERSION_DATE}）`;
+  renderBackupCard();
 }
 
 function shareApp(e) {
@@ -170,7 +211,7 @@ function initApp() {
   initProfileSwitcher();
   initTutorial();
 
-  window.addEventListener("hashchange", () => showScreen(currentScreenNameFromHash()));
+  window.addEventListener("hashchange", onHashChange);
   showScreen(currentScreenNameFromHash());
   maybeShowTutorial();
 

@@ -102,6 +102,7 @@ function deleteProfile(id) {
   saveProfilesState(state);
   localStorage.removeItem(STORAGE_KEYS.progressPrefix + id);
   localStorage.removeItem(STORAGE_KEYS.userPrefix + id);
+  localStorage.removeItem("kw_v1_undo_" + id); // 元に戻す用の記録（js/backup.js、v1.25.0〜）
 }
 
 // ---------- 学習データ（現在の学習者のものを読み書き） ----------
