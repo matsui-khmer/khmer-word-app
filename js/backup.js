@@ -115,10 +115,21 @@ function backupUndoKey() {
   return BACKUP_UNDO_KEY_PREFIX + getCurrentProfileId();
 }
 
-// 1語も学習していない状態は残さない（リセットのあとに読み込むと、リセット前の記録を空の記録で上書きしてしまうため）。
+// まだ何も無い学習者か（単語の記録が0語で、経験値・ゴールド・コレクション・文法の記録も無い）。
+// v1.27.2〜: 前は単語の記録だけで見ていたので、文法だけ学んだ人（経験値・ゴールド・ガチャの品あり）が
+// リセットすると「元に戻す」が残らなかった（確認文では「戻せます」と言っていた）。
+function backupProfileIsEmpty() {
+  if (Object.keys(App.progress || {}).length > 0) return false;
+  const u = App.user || {};
+  return !(u.xp > 0) && !(u.gold > 0) &&
+    Object.keys(u.itemCounts || {}).length === 0 &&
+    Object.keys(u.grammarProgress || {}).length === 0;
+}
+
+// 何も無い状態は残さない（リセットのあとに読み込むと、リセット前の記録を空の記録で上書きしてしまうため）。
 // 残さなかったときも true を返す（「戻せない」という警告は出さない。消えて困る記録がないので）
 async function backupSaveUndo(reason) {
-  if (Object.keys(App.progress || {}).length === 0) return true;
+  if (backupProfileIsEmpty()) return true;
   const code = await backupEncode(backupSnapshotOfCurrentProfile());
   try {
     localStorage.setItem(backupUndoKey(), JSON.stringify({ code, reason, savedAt: new Date().toISOString() }));
@@ -235,7 +246,7 @@ function initBackupCard() {
     try {
       const data = await backupDecode(undo.code);
       // いまの記録と入れ替える（間違えて押しても、もう一度押せば戻る）
-      const swap = Object.keys(App.progress || {}).length > 0
+      const swap = !backupProfileIsEmpty()
         ? { code: await backupEncode(backupSnapshotOfCurrentProfile()), reason: BACKUP_UNDO_REASON_SWAP, savedAt: new Date().toISOString() }
         : null;
       backupApplySnapshot(data);
