@@ -1,6 +1,57 @@
 // ホーム画面
 
+// Google Play 版への案内（v1.28.0〜。2026-12-17 松井さん「Web版に『Google Play で入れる』のボタンは準備しておいてください」）。
+// 出すのは Android のブラウザで開いている人だけ。ストア版（TWA）とホーム画面に追加したアプリは display-mode が standalone、
+// ストア版の最初のページは referrer が android-app:// なので、どちらも出さない。× で閉じたら次からも出さない。
+// referrer の utm_source は Play Console の「獲得レポート」で、ここから入れた人を数えるため
+const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.matsuikhmer.khmerword&referrer=utm_source%3Dweb_app%26utm_medium%3Dhome_card";
+const PLAY_CARD_DISMISSED_KEY = "kw_v1_play_card_dismissed";
+
+function homeShouldShowPlayCard(env) {
+  const ua = env.userAgent || "";
+  if (!/Android/i.test(ua)) return false;
+  if (env.standalone) return false;
+  if (String(env.referrer || "").indexOf("android-app://") === 0) return false;
+  if (env.dismissed) return false;
+  return true;
+}
+
+function homePlayCardEnv() {
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem(PLAY_CARD_DISMISSED_KEY) === "1";
+  } catch (e) {
+    dismissed = false;
+  }
+  return {
+    userAgent: navigator.userAgent,
+    standalone: !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches),
+    referrer: document.referrer,
+    dismissed,
+  };
+}
+
+function renderHomePlayCard() {
+  const card = document.getElementById("home-play-card");
+  if (!card) return;
+  card.hidden = !homeShouldShowPlayCard(homePlayCardEnv());
+}
+
 function initHomeScreen() {
+  const playLink = document.getElementById("home-play-link");
+  if (playLink) playLink.href = PLAY_STORE_URL;
+  const playClose = document.getElementById("home-play-close");
+  if (playClose) {
+    playClose.addEventListener("click", () => {
+      try {
+        localStorage.setItem(PLAY_CARD_DISMISSED_KEY, "1");
+      } catch (e) {
+        // 保存できない端末では、この表示のあいだだけ消す
+      }
+      document.getElementById("home-play-card").hidden = true;
+    });
+  }
   document.getElementById("home-start-btn").addEventListener("click", () => {
     soundPlayAdventureStart();
     startQuizSession();
@@ -88,6 +139,7 @@ function renderHomeScreen() {
   document.getElementById("home-goal-ring").style.strokeDasharray = `${(ringLength * ratio).toFixed(1)} ${ringLength.toFixed(1)}`;
 
   renderHomeWordOfTheDay(today);
+  renderHomePlayCard();
 
   const nextLevelXp = gamXpForNextLevel(user.level);
   const startBtn = document.getElementById("home-start-btn");

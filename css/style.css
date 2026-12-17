@@ -1853,6 +1853,34 @@ button {
 .home-done-title { font-weight: 700; font-size: 16px; margin-bottom: 4px; }
 .home-done-sub { font-size: 13px; color: var(--ink-soft); line-height: 1.6; }
 
+/* Google Play 版への案内（v1.28.0〜。Android のブラウザで開いたときだけ） */
+.play-card { position: relative; text-align: center; padding-top: 16px; }
+.play-card-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.play-card-sub { font-size: 12px; color: var(--ink-soft); line-height: 1.6; margin-bottom: 10px; }
+.play-card-btn {
+  display: inline-block;
+  background: #fff;
+  border: 2px solid var(--primary);
+  border-bottom-width: 4px;
+  color: var(--primary-ink);
+  font-weight: 700;
+  border-radius: 12px;
+  padding: 10px 18px;
+  text-decoration: none;
+}
+.play-card-close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  min-width: 36px;
+  min-height: 36px;
+  border: none;
+  background: none;
+  font-size: 18px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
 /* 画面を初めて開いたときの一言（js/guide.js） */
 .screen-hint {
   display: flex;

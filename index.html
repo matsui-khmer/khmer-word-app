@@ -69,6 +69,14 @@
 
     <div id="home-badge-notice"></div>
 
+    <!-- v1.28.0〜: Android のブラウザで開いている人にだけ、Google Play 版を案内する（js/screens/home.js の homeShouldShowPlayCard） -->
+    <div class="card play-card" id="home-play-card" hidden>
+      <button type="button" class="play-card-close" id="home-play-close" aria-label="この案内を閉じる">×</button>
+      <div class="play-card-title">Google Play 版もあります（無料）</div>
+      <div class="play-card-sub">Android の方は、ストアから入れると次からアイコン1つで開けます。記録が移らなかったときは、「設定」の「記録の引き継ぎ」で移せます。</div>
+      <a class="play-card-btn" id="home-play-link" target="_blank" rel="noopener">Google Play で入れる</a>
+    </div>
+
     <div class="home-tiles">
       <button type="button" class="home-tile home-word-tile" id="home-word-tile">
         <span class="home-tile-label">今日の一語</span>
